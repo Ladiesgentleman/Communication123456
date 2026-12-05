@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Broker with idea - የተሟላ መድረክ (ጽሁፍ እና ቀጥታ ድምጽ)</title>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #e0f7fa;
+            padding: 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* የመግቢያ (Login Gate) ሳጥን */
+        .gate-box {
+            width: 92%;
+            max-width: 400px;
+            background: #ffffff;
+            padding: 30px 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+            border-top: 10px solid #00838f;
+            text-align: center;
+            margin-top: 40px;
+        }
+        .gate-box h2 {
+            color: #006064;
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+        .gate-box p {
+            color: #455a64;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        .gate-input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1.5px solid #80deea;
+            font-size: 16px;
+            text-align: center;
+            box-sizing: border-box;
+            margin-bottom: 12px;
+        }
+        .gate-btn {
+            width: 100%;
+            background-color: #00838f;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .gate-btn:hover {
+            background-color: #006064;
+        }
+
+        /* ዋናው መድረክ (ከመግቢያ በኋላ የሚታይ) */
+        #mainApp {
+            display: none;
+            width: 100%;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 1000px;
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border-top: 10px solid #00bcd4;
+            box-sizing: border-box;
+        }
+
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .logout-btn {
+            background: #ef5350;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* የቀጥታ የድምጽ ውይይት (Live Voice Chat) ሳጥን */
+        .voice-box {
+            background: #e8f5e9;
+            border: 1.5px solid #a5d6a7;
+            border-radius: 15px;
+            padding: 16px 20px;
+            margin-bottom: 22px;
+        }
+        .voice-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .voice-title {
+            font-weight: bold;
+            color: #1b5e20;
+            font-size: 17px;
+        }
+        .voice-status {
+            font-size: 13px;
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: #c8e6c9;
+            color: #1b5e20;
+        }
+        .voice-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .v-btn {
+            border: none;
+            padding: 9px 16px;
+            border-radius: 9px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+        }
+        .v-start { background-color: #2e7d32; }
+        .v-mute { background-color: #f57c00; }
+        .v-end { background-color: #c62828; }
+        .v-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-top: 20px;
+            border: 2px solid #00bcd4;
+        }
+        th {
+            background-color: #00bcd4;
+            color: white;
+            padding: 15px;
+            border: 1px solid #00acc1;
+            font-size: 18px;
+        }
+        td {
+            border: 1px solid #b2ebf2;
+            vertical-align: top;
+            padding: 0;
+        }
+        .inner-table { width: 100%; border-collapse: collapse; }
+        .inner-table td { border-bottom: 1px solid #e0f2f1; padding: 12px; word-wrap: break-word; }
+        .num-box { font-weight: bold; color: #00838f; margin-right: 10px; }
+        .user-cell { background-color: #ffffff; width: 45%; border-right: 1px solid #b2ebf2; }
+        .admin-cell { background-color: #f0fdfa; width: 45%; }
+        .del-col { width: 60px; text-align: center; background: #ffebee; border-left: 1px solid #b2ebf2; }
+        .del-btn { background-color: #ff5252; color: white; border: none; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; }
+
+        .input-box {
+            background: #e0f7fa;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            border: 1px solid #b2ebf2;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        textarea {
+            width: 100%;
+            height: 60px;
+            margin-top: 10px;
+            border-radius: 10px;
+            border: 1px solid #80deea;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .send-btn {
+            background-color: #00bcd4;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .login-section {
+            margin-top: 30px;
+            text-align: center;
+            background: #00bcd4;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            width: 260px;
+        }
+        .admin-panel {
+            display: none;
+            background: #fff;
+            border: 4px solid #00bcd4;
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 1000px;
+            box-sizing: border-box;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            border: 3px solid #00bcd4;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. ወደ ቻቱ ከመግባት በፊት የሚሞላ የመግቢያ ኮድ / ፓስወርድ -->
+    <div id="chatGate" class="gate-box">
+        <h2>የመግቢያ ማረጋገጫ</h2>
+        <p>ወደ ውይይት መድረኩ እና ወደ መጻጻፊያው ለመግባት የመግቢያ ኮድ (Login Code) እና ፓስወርድ ያስገቡ።</p>
+        <input type="text" id="gateLoginCode" class="gate-input" placeholder="የመግቢያ ኮድ (Login Code)" autocomplete="off">
+        <input type="password" id="gatePassword" class="gate-input" placeholder="ፓስወርድ (Password)">
+        <button class="gate-btn" onclick="verifyChatAccess()">ግባ (Enter Chat)</button>
+    </div>
+
+    <!-- 2. ከመግቢያ በኋላ የሚከፈት ዋና ፕሮግራም -->
+    <div id="mainApp">
+        <div class="container">
+            <div class="top-bar">
+                <h2 style="color: #00838f; margin: 0;">የውይይት መዝገብ (Live)</h2>
+                <button class="logout-btn" onclick="logoutChat()">ውጣ (Lock)</button>
+            </div>
+
+            <!-- የቀጥታ የድምጽ ውይይት (Live Voice Chat) -->
+            <div class="voice-box">
+                <div class="voice-header">
+                    <span class="voice-title">🎙️ የቀጥታ የድምጽ ውይይት (Live Voice Chat)</span>
+                    <span id="voiceStatus" class="voice-status">ዝግጁ (Disconnected)</span>
+                </div>
+                <div class="voice-controls">
+                    <button id="btnStartVoice" class="v-btn v-start" onclick="startVoiceCall()">በድምጽ አውራ (Start Voice)</button>
+                    <button id="btnMuteVoice" class="v-btn v-mute" onclick="toggleMute()" disabled>ማይክ አጥፋ (Mute)</button>
+                    <button id="btnEndVoice" class="v-btn v-end" onclick="endVoiceCall()" disabled>ድምጽ አቁም (Hang Up)</button>
+                </div>
+                <audio id="remoteAudio" autoplay playsinline></audio>
+            </div>
+
+            <!-- የጽሁፍ መጻጻፊያ -->
+            <div class="input-box">
+                <strong>አዲስ ዋና ርዕስ (1, 2...)፡</strong>
+                <textarea id="mainTxt" placeholder="ዋና ሃሳብ እዚህ ይጻፉ..."></textarea>
+                <button class="send-btn" onclick="addMain()">ዋና ርዕስ ላክ</button>
+                <hr style="margin: 15px 0; border: 0.5px solid #80deea;">
+                <strong>ንዑስ ሃሳብ (ለቁጥር 1, 2...)፡</strong><br>
+                <input type="number" id="target" placeholder="ቁጥር" style="padding:8px; width:70px; margin-top:5px; border-radius:5px; border:1px solid #80deea;">
+                <textarea id="subTxt" placeholder="ንዑስ ሃሳብ እዚህ ይጻፉ..."></textarea>
+                <button class="send-btn" style="background-color: #0097a7;" onclick="addSub()">ንዑስ ሃሳብ ላክ</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 10%;">ተ.ቁ</th>
+                        <th>የንግግር ታሪክ (ጥያቄና ምላሽ)</th>
+                    </tr>
+                </thead>
+                <tbody id="chatBody"></tbody>
+            </table>
+        </div>
+
+        <div id="loginBox" class="login-section">
+            <strong>Admin Login</strong><br><br>
+            <input type="password" id="passCode" placeholder="****" style="padding:8px; border-radius:5px; width: 100px; text-align: center;">
+            <button onclick="unlock()" style="cursor:pointer; padding: 5px 10px;">ግባ</button>
+        </div>
+
+        <div id="adminPanel" class="admin-panel">
+            <button onclick="lock()" style="float:right; background:red; color:white; border:none; padding:5px 10px; border-radius:5px; cursor:pointer;">ውጣ</button>
+            <h3 style="color: #00bcd4;">የአድሚን ምላሽ</h3>
+            <input type="text" id="targetNum" placeholder="ለምሳሌ 1.1 ወይም 2.12" style="padding:8px; width:110px; border-radius:5px;">
+            <textarea id="adminMsg" placeholder="ምላሽህን እዚህ ጻፍ..."></textarea>
+            <button class="send-btn" onclick="saveReply()">ምላሽ ላክ</button>
+        </div>
+    </div>
+
+    <div id="deleteModal" class="modal">
+        <div class="modal-content">
+            <h3 style="color:red;">ማረጋገጫ</h3>
+            <p>ለማጥፋት ሚስጥር ቁጥሩን ያስገቡ፡</p>
+            <input type="password" id="confirmPass" style="padding:10px; text-align:center;">
+            <br><br>
+            <button onclick="confirmDelete()" style="background:red; color:white; padding:8px 15px; border:none; border-radius:5px; cursor:pointer;">አጥፋ</button>
+            <button onclick="closeModal()" style="padding:8px 15px; border:none; border-radius:5px; cursor:pointer; margin-left:10px;">ተወው</button>
+        </div>
+    </div>
+
+    <script>
+        // የመግቢያ ኮድ እና ፓስወርድ (እርስዎ የሚፈልጉትን ሊቀይሩት ይችላሉ)
+        const CHAT_LOGIN_CODE = "CHAT215";
+        const CHAT_PASSWORD = "215";
+        const ADMIN_PASSCODE = "215";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCqJ4IhIYLDZrh3fyXd3Bj82AjbRjlHV_o",
+            authDomain: "fom-idea.firebaseapp.com",
+            databaseURL: "https://fom-idea-default-rtdb.firebaseio.com",
+            projectId: "fom-idea",
+            storageBucket: "fom-idea.firebasestorage.app",
+            messagingSenderId: "701718932182",
+            appId: "1:701718932182:web:e23c09c03563c87f187777"
+        };
+        firebase.initializeApp(firebaseConfig);
+
+        const db = firebase.database().ref('live_chats');
+        const voiceRef = firebase.database().ref('live_voice_room');
+
+        let isAdminMode = false;
+        let deleteArgs = null;
+        let chatStarted = false;
+
+        // የመግቢያ ማረጋገጫ
+        function verifyChatAccess() {
+            const codeVal = document.getElementById("gateLoginCode").value.trim();
+            const passVal = document.getElementById("gatePassword").value.trim();
+
+            if (codeVal === CHAT_LOGIN_CODE && passVal === CHAT_PASSWORD) {
+                sessionStorage.setItem("chat_unlocked", "1");
+                document.getElementById("chatGate").style.display = "none";
+                document.getElementById("mainApp").style.display = "flex";
+                if (!chatStarted) {
+                    chatStarted = true;
+                    render();
+                }
+            } else {
+                alert("የመግቢያ ኮድ ወይም ፓስወርድ ስህተት ነው! እንደገና ይሞክሩ።");
+            }
+        }
+
+        function logoutChat() {
+            endVoiceCall();
+            sessionStorage.removeItem("chat_unlocked");
+            document.getElementById("mainApp").style.display = "none";
+            document.getElementById("chatGate").style.display = "block";
+            document.getElementById("gateLoginCode").value = "";
+            document.getElementById("gatePassword").value = "";
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            if (sessionStorage.getItem("chat_unlocked") === "1") {
+                document.getElementById("chatGate").style.display = "none";
+                document.getElementById("mainApp").style.display = "flex";
+                chatStarted = true;
+                render();
+            }
+        });
+
+        // የጽሁፍ ቻት ተግባራት
+        function addMain() {
+            let val = document.getElementById("mainTxt").value;
+            if (!val.trim()) return;
+            db.push({ subs: [{ q: val, a: "--- ዋና ርዕስ ---" }] });
+            document.getElementById("mainTxt").value = "";
+        }
+
+        function addSub() {
+            let targetVal = document.getElementById("target").value;
+            let targetIdx = parseInt(targetVal) - 1;
+            let val = document.getElementById("subTxt").value;
+            if (isNaN(targetIdx) || targetIdx < 0 || !val.trim()) {
+                alert("ቁጥርና ሃሳብ በትክክል ያስገቡ!");
+                return;
+            }
+
+            db.once('value', snapshot => {
+                let keys = [];
+                snapshot.forEach(child => { keys.push(child.key); });
+                if (keys[targetIdx]) {
+                    const itemRef = db.child(keys[targetIdx]);
+                    itemRef.once('value', s => {
+                        let data = s.val();
+                        let subs = data.subs || [];
+                        subs.push({ q: val, a: "--- ገና አልተመለሰም ---" });
+                        itemRef.update({ subs: subs });
+                        document.getElementById("subTxt").value = "";
+                        document.getElementById("target").value = "";
+                    });
+                } else {
+                    alert("ዋና ቁጥር " + targetVal + " አልተገኘም! መጀመሪያ ዋና ርዕስ ይፍጠሩ።");
+                }
+            });
+        }
+
+        function render() {
+            db.on('value', snapshot => {
+                const body = document.getElementById("chatBody");
+                body.innerHTML = "";
+                let mIdx = 1;
+                snapshot.forEach(child => {
+                    const mainKey = child.key;
+                    const subs = child.val().subs || [];
+                    let rowsHtml = "";
+                    subs.forEach((sub, sIdx) => {
+                        let subNum = `${mIdx}.${sIdx + 1}`;
+                        rowsHtml += `
+                            <tr>
+                                <td class="user-cell"><span class="num-box">${subNum}</span>${sub.q}</td>
+                                <td class="admin-cell"><span class="num-box">${subNum}</span>${sub.a}</td>
+                                ${isAdminMode ? `<td class="del-col"><button class="del-btn" onclick="openDel('${mainKey}', ${sIdx})">አጥፋ</button></td>` : ""}
+                            </tr>`;
+                    });
+                    body.innerHTML += `<tr><td style="text-align:center; font-weight:bold; background:#e0f2f1; vertical-align:middle;">${mIdx}</td><td><table class="inner-table">${rowsHtml}</table></td></tr>`;
+                    mIdx++;
+                });
+            });
+        }
+
+        function saveReply() {
+            let inputVal = document.getElementById("targetNum").value;
+            let parts = inputVal.split('.');
+            if (parts.length < 2) {
+                alert("እባክዎ እንደ 1.1 ወይም 2.12 ያስገቡ");
+                return;
+            }
+            let mIdx = parseInt(parts[0]) - 1;
+            let sIdx = parseInt(parts[1]) - 1;
+            let msg = document.getElementById("adminMsg").value;
+
+            db.once('value', snapshot => {
+                let keys = [];
+                snapshot.forEach(child => { keys.push(child.key); });
+                if (keys[mIdx]) {
+                    const itemRef = db.child(keys[mIdx]);
+                    itemRef.once('value', s => {
+                        let subs = s.val().subs || [];
+                        if (subs[sIdx]) {
+                            subs[sIdx].a = msg;
+                            itemRef.update({ subs: subs });
+                            document.getElementById("adminMsg").value = "";
+                            document.getElementById("targetNum").value = "";
+                        } else {
+                            alert("ንዑስ ቁጥሩ (" + (sIdx + 1) + ") አልተገኘም!");
+                        }
+                    });
+                } else {
+                    alert("ዋናው ቁጥር (" + (mIdx + 1) + ") አልተገኘም!");
+                }
+            });
+        }
+
+        function unlock() {
+            if (document.getElementById("passCode").value === ADMIN_PASSCODE) {
+                isAdminMode = true;
+                document.getElementById("adminPanel").style.display = "block";
+                document.getElementById("loginBox").style.display = "none";
+                render();
+            } else {
+                alert("ስህተት!");
+            }
+        }
+
+        function lock() {
+            isAdminMode = false;
+            document.getElementById("adminPanel").style.display = "none";
+            document.getElementById("loginBox").style.display = "block";
+            document.getElementById("passCode").value = "";
+            render();
+        }
+
+        function openDel(key, sIdx) {
+            deleteArgs = { key, sIdx };
+            document.getElementById("deleteModal").style.display = "flex";
+        }
+        function closeModal() {
+            document.getElementById("deleteModal").style.display = "none";
+            document.getElementById("confirmPass").value = "";
+        }
+        function confirmDelete() {
+            if (document.getElementById("confirmPass").value === ADMIN_PASSCODE) {
+                const itemRef = db.child(deleteArgs.key);
+                itemRef.once('value', s => {
+                    let subs = s.val().subs;
+                    subs.splice(deleteArgs.sIdx, 1);
+                    if (subs.length === 0) itemRef.remove();
+                    else itemRef.update({ subs: subs });
+                });
+                closeModal();
+            } else {
+                alert("ስህተት!");
+            }
+        }
+
+        // 3. የቀጥታ የድምጽ ውይይት (WebRTC + Firebase Signaling)
+        let pc = null;
+        let localStream = null;
+        let isMuted = false;
+        let voiceListenersAttached = false;
+
+        const rtcConfig = {
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+        };
+
+        function setVoiceStatus(text) {
+            document.getElementById("voiceStatus").textContent = text;
+        }
+
+        async function startVoiceCall() {
+            try {
+                setVoiceStatus("ማይክሮፎን በማስከፈት ላይ...");
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+
+                pc = new RTCPeerConnection(rtcConfig);
+                localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+                pc.ontrack = event => {
+                    const remoteAudio = document.getElementById("remoteAudio");
+                    remoteAudio.srcObject = event.streams[0];
+                    setVoiceStatus("በቀጥታ በድምጽ እየተነጋገሩ ነው (Connected)");
+                };
+
+                pc.onicecandidate = event => {
+                    if (event.candidate) {
+                        voiceRef.child("candidates").push(event.candidate.toJSON());
+                    }
+                };
+
+                attachVoiceListeners();
+
+                const snap = await voiceRef.child("offer").once("value");
+                if (!snap.exists()) {
+                    setVoiceStatus("ሌላኛው ሰው እስኪቀላቀል በመጠበቅ ላይ...");
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    await voiceRef.child("offer").set({ type: offer.type, sdp: offer.sdp });
+                } else {
+                    setVoiceStatus("ከውይይቱ ጋር በመገናኘት ላይ...");
+                    const offerData = snap.val();
+                    await pc.setRemoteDescription(new RTCSessionDescription(offerData));
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    await voiceRef.child("answer").set({ type: answer.type, sdp: answer.sdp });
+                }
+
+                document.getElementById("btnStartVoice").disabled = true;
+                document.getElementById("btnMuteVoice").disabled = false;
+                document.getElementById("btnEndVoice").disabled = false;
+            } catch (err) {
+                console.error(err);
+                setVoiceStatus("የድምጽ ውይይት አልተሳካም");
+                alert("ማይክሮፎን መጠቀም አልተቻለም። እባክዎ የብራውዘር ማይክ ፈቃድ (Permission) እና HTTPS ያረጋግጡ።");
+            }
+        }
+
+        function attachVoiceListeners() {
+            if (voiceListenersAttached) return;
+            voiceListenersAttached = true;
+
+            voiceRef.child("answer").on("value", async snap => {
+                if (snap.exists() && pc && !pc.currentRemoteDescription) {
+                    const ans = snap.val();
+                    await pc.setRemoteDescription(new RTCSessionDescription(ans));
+                }
+            });
+
+            voiceRef.child("candidates").on("child_added", async snap => {
+                if (snap.exists() && pc && pc.remoteDescription) {
+                    try {
+                        await pc.addIceCandidate(new RTCIceCandidate(snap.val()));
+                    } catch (_) {}
+                }
+            });
+        }
+
+        function toggleMute() {
+            if (!localStream) return;
+            isMuted = !isMuted;
+            localStream.getAudioTracks().forEach(track => {
+                track.enabled = !isMuted;
+            });
+            document.getElementById("btnMuteVoice").textContent = isMuted ? "ማይክ አብራ (Unmute)" : "ማይክ አጥፋ (Mute)";
+            setVoiceStatus(isMuted ? "ማይክዎ ጠፍቷል (Muted)" : "በቀጥታ በድምጽ እየተነጋገሩ ነው (Connected)");
+        }
+
+        function endVoiceCall() {
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+            }
+            if (pc) {
+                pc.close();
+                pc = null;
+            }
+            voiceRef.remove().catch(() => {});
+            isMuted = false;
+            document.getElementById("btnStartVoice").disabled = false;
+            document.getElementById("btnMuteVoice").disabled = true;
+            document.getElementById("btnMuteVoice").textContent = "ማይክ አጥፋ (Mute)";
+            document.getElementById("btnEndVoice").disabled = true;
+            setVoiceStatus("ተቋርጧል (Disconnected)");
+        }
+    </script>
+</body>
+</html>
